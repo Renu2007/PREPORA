@@ -33,16 +33,16 @@ export function Navbar() {
           </nav>
 
           <div className="hidden items-center gap-3 md:flex">
-            <Button variant="ghost" size="sm" href="#formats">
-              Sample Questions
+            <Button variant="ghost" size="sm" href="#preview">
+              Sample Preview
             </Button>
             <Button
               variant="primary"
               size="sm"
-              href="#preview"
+              to="/dashboard"
               rightIcon={<ArrowUpRight className="h-4 w-4" />}
             >
-              Interactive Preview
+              Student Dashboard
             </Button>
           </div>
 
@@ -80,20 +80,20 @@ export function Navbar() {
                 variant="outline"
                 size="md"
                 fullWidth
-                href="#formats"
+                href="#preview"
                 onClick={() => setMobileOpen(false)}
               >
-                Explore Formats
+                Sample Preview
               </Button>
               <Button
                 variant="lime"
                 size="md"
                 fullWidth
-                href="#preview"
+                to="/dashboard"
                 leftIcon={<Sparkles className="h-4 w-4" />}
                 onClick={() => setMobileOpen(false)}
               >
-                Try Interactive Preview
+                Open Student Dashboard
               </Button>
             </div>
           </div>

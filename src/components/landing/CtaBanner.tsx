@@ -32,13 +32,13 @@ export function CtaBanner() {
                 <Button
                   variant="lime"
                   size="lg"
-                  href="#preview"
+                  to="/dashboard"
                   rightIcon={<ArrowUpRight className="h-4 w-4" />}
                 >
-                  Try Sample Question
+                  Open Student Dashboard
                 </Button>
-                <Button variant="ivory" size="lg" href="#capabilities">
-                  Review Capabilities
+                <Button variant="ivory" size="lg" href="#preview">
+                  Try Sample Question
                 </Button>
               </div>
             </div>

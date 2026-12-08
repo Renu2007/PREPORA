@@ -71,13 +71,13 @@ export function HeroSection() {
               <Button
                 variant="primary"
                 size="lg"
-                href="#preview"
+                to="/dashboard"
                 rightIcon={<ArrowRight className="h-4 w-4" />}
               >
-                Explore Interactive Preview
+                Open Student Dashboard
               </Button>
-              <Button variant="outline" size="lg" href="#formats">
-                View Question Formats
+              <Button variant="outline" size="lg" href="#preview">
+                Try Interactive Preview
               </Button>
             </div>
 

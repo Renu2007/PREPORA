@@ -1,25 +1,23 @@
+import { Link } from 'react-router-dom';
 import { cn } from '@/lib/cn';
 
 export interface BrandMarkProps {
   dark?: boolean;
   showSubtitle?: boolean;
+  to?: string;
+  href?: string;
   className?: string;
 }
 
 export function BrandMark({
   dark = false,
   showSubtitle = false,
+  to,
+  href = '#top',
   className,
 }: BrandMarkProps) {
-  return (
-    <a
-      href="#top"
-      className={cn(
-        'group inline-flex cursor-pointer items-center gap-2.5 focus:outline-none',
-        className,
-      )}
-      aria-label="PREPORA Home"
-    >
+  const content = (
+    <>
       <span
         className={cn(
           'flex h-10 w-10 items-center justify-center rounded-xl transition-transform duration-200 group-hover:scale-105',
@@ -63,6 +61,25 @@ export function BrandMark({
           </span>
         )}
       </span>
+    </>
+  );
+
+  const sharedClass = cn(
+    'group inline-flex cursor-pointer items-center gap-2.5 focus:outline-none',
+    className,
+  );
+
+  if (to) {
+    return (
+      <Link to={to} className={sharedClass} aria-label="PREPORA Home">
+        {content}
+      </Link>
+    );
+  }
+
+  return (
+    <a href={href} className={sharedClass} aria-label="PREPORA Home">
+      {content}
     </a>
   );
 }

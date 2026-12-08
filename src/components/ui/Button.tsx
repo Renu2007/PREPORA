@@ -1,4 +1,5 @@
-import type { ButtonHTMLAttributes, AnchorHTMLAttributes, ReactNode } from 'react';
+import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode } from 'react';
+import { Link, type LinkProps } from 'react-router-dom';
 import { cn } from '@/lib/cn';
 
 type ButtonVariant = 'primary' | 'lime' | 'outline' | 'ghost' | 'ivory';
@@ -17,14 +18,22 @@ interface SharedButtonProps {
 type ButtonAsButton = SharedButtonProps &
   Omit<ButtonHTMLAttributes<HTMLButtonElement>, keyof SharedButtonProps> & {
     href?: undefined;
+    to?: undefined;
   };
 
 type ButtonAsAnchor = SharedButtonProps &
   Omit<AnchorHTMLAttributes<HTMLAnchorElement>, keyof SharedButtonProps> & {
     href: string;
+    to?: undefined;
   };
 
-export type ButtonProps = ButtonAsButton | ButtonAsAnchor;
+type ButtonAsLink = SharedButtonProps &
+  Omit<LinkProps, keyof SharedButtonProps> & {
+    to: string;
+    href?: undefined;
+  };
+
+export type ButtonProps = ButtonAsButton | ButtonAsAnchor | ButtonAsLink;
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
@@ -68,6 +77,17 @@ export function Button(props: ButtonProps) {
     fullWidth && 'w-full',
     className,
   );
+
+  if ('to' in rest && rest.to !== undefined) {
+    const { to, ...linkRest } = rest as ButtonAsLink;
+    return (
+      <Link to={to} className={classes} {...linkRest}>
+        {leftIcon}
+        <span>{children}</span>
+        {rightIcon}
+      </Link>
+    );
+  }
 
   if ('href' in rest && rest.href !== undefined) {
     const { href, ...anchorRest } = rest as ButtonAsAnchor;
