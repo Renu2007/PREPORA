@@ -1,0 +1,106 @@
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import type { Session, User } from '@supabase/supabase-js';
+import { supabase } from '@/lib/supabase';
+
+interface AuthResult {
+  error: string | null;
+}
+
+interface AuthContextValue {
+  session: Session | null;
+  user: User | null;
+  initializing: boolean;
+  signIn: (email: string, password: string) => Promise<AuthResult>;
+  signUp: (email: string, password: string) => Promise<AuthResult>;
+  signOut: () => Promise<void>;
+}
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+function toFriendlyAuthError(message: string): string {
+  if (/already registered/i.test(message)) {
+    return 'An account with this email already exists. Try signing in instead.';
+  }
+  if (/invalid login credentials/i.test(message)) {
+    return 'Incorrect email or password. Please try again.';
+  }
+  if (/email not confirmed/i.test(message)) {
+    return 'This email has not been confirmed yet. Please confirm it before signing in.';
+  }
+  if (/rate limit/i.test(message)) {
+    return 'Too many attempts. Please wait a moment and try again.';
+  }
+  if (/password/i.test(message) && /at least|should be|must/i.test(message)) {
+    return 'Your password must be at least 6 characters long.';
+  }
+  if (/valid email/i.test(message)) {
+    return 'Please enter a valid email address.';
+  }
+  return message;
+}
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [session, setSession] = useState<Session | null>(null);
+  const [initializing, setInitializing] = useState(true);
+
+  useEffect(() => {
+    let mounted = true;
+
+    supabase.auth
+      .getSession()
+      .then(({ data }) => {
+        if (!mounted) return;
+        setSession(data.session);
+        setInitializing(false);
+      })
+      .catch(() => {
+        if (mounted) setInitializing(false);
+      });
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      setSession(nextSession);
+    });
+
+    return () => {
+      mounted = false;
+      subscription.unsubscribe();
+    };
+  }, []);
+
+  const signIn = async (email: string, password: string): Promise<AuthResult> => {
+    const { error } = await supabase.auth.signInWithPassword({
+      email: email.trim(),
+      password,
+    });
+    return { error: error ? toFriendlyAuthError(error.message) : null };
+  };
+
+  const signUp = async (email: string, password: string): Promise<AuthResult> => {
+    const { error } = await supabase.auth.signUp({
+      email: email.trim(),
+      password,
+    });
+    return { error: error ? toFriendlyAuthError(error.message) : null };
+  };
+
+  const signOut = async () => {
+    await supabase.auth.signOut();
+  };
+
+  const value = useMemo<AuthContextValue>(
+    () => ({ session, user: session?.user ?? null, initializing, signIn, signUp, signOut }),
+    [session, initializing, signIn, signUp, signOut],
+  );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth(): AuthContextValue {
+  const ctx = useContext(AuthContext);
+  if (!ctx) {
+    throw new Error('useAuth must be used inside an AuthProvider');
+  }
+  return ctx;
+}

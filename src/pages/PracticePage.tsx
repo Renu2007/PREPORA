@@ -51,8 +51,8 @@ export function PracticePage() {
     setShowRubric(false);
   };
 
-  const handleFinish = () => {
-    submitPracticeSession();
+  const handleFinish = async () => {
+    await submitPracticeSession();
     navigate('/results');
   };
 

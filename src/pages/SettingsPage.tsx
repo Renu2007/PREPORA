@@ -22,15 +22,23 @@ export function SettingsPage() {
   const [showRubricHints, setShowRubricHints] = useState(settings.showRubricHints);
   const [savedNotice, setSavedNotice] = useState(false);
 
-  const handleSave = (e: FormEvent<HTMLFormElement>) => {
+  const [saveError, setSaveError] = useState(false);
+
+  const handleSave = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    updateSettings({
+    setSavedNotice(false);
+    setSaveError(false);
+    const ok = await updateSettings({
       displayName: displayName.trim() || 'Student',
       academicLevel: academicLevel.trim() || 'Undergraduate',
       preferredDifficulty,
       preferredFormat,
       showRubricHints,
     });
+    if (!ok) {
+      setSaveError(true);
+      return;
+    }
     setSavedNotice(true);
     window.setTimeout(() => setSavedNotice(false), 3000);
   };
@@ -153,7 +161,12 @@ export function SettingsPage() {
               {savedNotice && (
                 <span className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-teal">
                   <CheckCircle2 className="h-4 w-4 text-brand-teal" />
-                  <span>Saved for current session</span>
+                  <span>Saved to your account</span>
+                </span>
+              )}
+              {saveError && (
+                <span className="text-xs font-semibold text-red-700">
+                  Could not save right now. Please try again.
                 </span>
               )}
             </div>

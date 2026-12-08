@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { BrandMark } from '@/components/navigation/BrandMark';
+import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/Button';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import { cn } from '@/lib/cn';
@@ -26,6 +27,11 @@ const SIDEBAR_ITEMS = [
 export function AppShell() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const { settings } = useWorkspace();
+  const { user, signOut } = useAuth();
+
+  const handleSignOut = async () => {
+    await signOut();
+  };
 
   const renderNavLinks = (onNavigate?: () => void) => (
     <nav className="flex flex-col gap-1.5" aria-label="Workspace navigation">
@@ -70,16 +76,15 @@ export function AppShell() {
 
         <div className="space-y-4">
           <div className="rounded-2xl border border-brand-ivory/15 bg-brand-teal-deep/75 p-4">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-bold text-brand-lime">UI Preview Mode</span>
-              <span className="rounded-full bg-brand-lime/15 px-2 py-0.5 text-[10px] font-bold text-brand-lime">
-                Phase 2
-              </span>
-            </div>
-            <p className="mt-1.5 text-xs leading-relaxed text-brand-ivory/75">
-              Signed in as <strong className="text-brand-ivory">{settings.displayName}</strong>.
-              Sample banks active until Phase 3 API hookup.
-            </p>
+            <p className="text-xs font-bold text-brand-lime">{settings.displayName}</p>
+            <p className="mt-0.5 truncate text-[11px] text-brand-ivory/75">{user?.email}</p>
+            <button
+              type="button"
+              onClick={handleSignOut}
+              className="mt-2.5 w-full cursor-pointer rounded-lg border border-brand-ivory/20 py-1.5 text-[11px] font-bold text-brand-ivory/85 transition-colors hover:bg-brand-ivory/10 hover:text-brand-lime"
+            >
+              Sign Out
+            </button>
           </div>
 
           <Link
