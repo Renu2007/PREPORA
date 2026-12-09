@@ -1,5 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
+import { WorkspaceProvider } from '@/context/WorkspaceContext';
 import { LandingPage } from '@/pages/LandingPage';
 import { AuthPage } from '@/pages/AuthPage';
 import { AppShell } from '@/components/workspace/AppShell';
@@ -25,7 +26,7 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
     return <Navigate to="/auth" replace />;
   }
 
-  return <>{children}</>;
+  return <WorkspaceProvider>{children}</WorkspaceProvider>;
 }
 
 export function App() {
