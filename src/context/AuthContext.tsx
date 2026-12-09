@@ -18,6 +18,9 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 function toFriendlyAuthError(message: string): string {
+  if (/failed to fetch|networkerror|load failed|fetch failed/i.test(message)) {
+    return 'Could not reach the authentication service. Check your internet connection and try again — if it keeps failing, the app may be temporarily unable to contact its backend.';
+  }
   if (/already registered/i.test(message)) {
     return 'An account with this email already exists. Try signing in instead.';
   }
@@ -70,19 +73,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signIn = async (email: string, password: string): Promise<AuthResult> => {
-    const { error } = await supabase.auth.signInWithPassword({
-      email: email.trim(),
-      password,
-    });
-    return { error: error ? toFriendlyAuthError(error.message) : null };
+    try {
+      const { error } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
+      return { error: error ? toFriendlyAuthError(error.message) : null };
+    } catch (err) {
+      return {
+        error: toFriendlyAuthError(err instanceof Error ? err.message : 'Unknown error'),
+      };
+    }
   };
 
   const signUp = async (email: string, password: string): Promise<AuthResult> => {
-    const { error } = await supabase.auth.signUp({
-      email: email.trim(),
-      password,
-    });
-    return { error: error ? toFriendlyAuthError(error.message) : null };
+    try {
+      const { error } = await supabase.auth.signUp({
+        email: email.trim(),
+        password,
+      });
+      return { error: error ? toFriendlyAuthError(error.message) : null };
+    } catch (err) {
+      return {
+        error: toFriendlyAuthError(err instanceof Error ? err.message : 'Unknown error'),
+      };
+    }
   };
 
   const signOut = async () => {

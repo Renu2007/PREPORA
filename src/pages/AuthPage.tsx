@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { GraduationCap, Loader2, Lock, Mail } from 'lucide-react';
+import { GraduationCap, Loader2, Lock, Mail, RefreshCw } from 'lucide-react';
 import { BrandMark } from '@/components/navigation/BrandMark';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -18,11 +18,23 @@ export function AuthPage() {
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [isNetworkError, setIsNetworkError] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+
+  const checkBackendReachable = async (): Promise<boolean> => {
+    try {
+      const url = new URL('/auth/v1/health', import.meta.env.VITE_SUPABASE_URL);
+      await fetch(url.toString(), { headers: { apikey: import.meta.env.VITE_SUPABASE_ANON_KEY } });
+      return true;
+    } catch {
+      return false;
+    }
+  };
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError(null);
+    setIsNetworkError(false);
     setNotice(null);
     setSubmitting(true);
 
@@ -31,6 +43,9 @@ export function AuthPage() {
 
     if (result.error) {
       setError(result.error);
+      if (/Could not reach the authentication service/i.test(result.error)) {
+        setIsNetworkError(true);
+      }
       return;
     }
 
@@ -138,12 +153,35 @@ export function AuthPage() {
             </div>
 
             {error && (
-              <p
+              <div
                 role="alert"
                 className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-700"
               >
-                {error}
-              </p>
+                <p>{error}</p>
+                {isNetworkError && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setIsNetworkError(false);
+                      setError(null);
+                      const reachable = await checkBackendReachable();
+                      if (reachable) {
+                        setError(null);
+                        setNotice('Connection restored. Please try signing in again.');
+                      } else {
+                        setError(
+                          'Still unable to reach the authentication service. Please check your internet connection, disable any ad blockers for this page, and try again.',
+                        );
+                        setIsNetworkError(true);
+                      }
+                    }}
+                    className="mt-2 inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-red-200 bg-white px-2.5 py-1 text-[11px] font-bold text-red-700 transition-colors hover:bg-red-50"
+                  >
+                    <RefreshCw className="h-3 w-3" />
+                    <span>Retry connection</span>
+                  </button>
+                )}
+              </div>
             )}
             {notice && (
               <p className="rounded-xl border border-brand-teal/25 bg-brand-lime/20 px-3.5 py-2.5 text-xs font-semibold text-brand-teal">
