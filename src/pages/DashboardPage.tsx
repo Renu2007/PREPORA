@@ -42,7 +42,7 @@ const QUICK_TOPICS = [
 export function DashboardPage() {
   const navigate = useNavigate();
   const { currentSet, history, settings, loadingUserData, loadSampleSet, viewHistoryAttempt } = useWorkspace();
-  const { user } = useAuth();
+  const { user, fullName, hasFullName } = useAuth();
 
   const totalSessions = history.length;
   const totalQuestionsPracticed = history.reduce((acc, item) => acc + item.totalQuestions, 0);
@@ -53,7 +53,11 @@ export function DashboardPage() {
         )
       : 0;
 
-  const displayName = settings.displayName || user?.email?.split('@')[0] || 'Student';
+  const displayName = hasFullName
+    ? fullName
+    : settings.displayName !== 'Student'
+      ? settings.displayName
+      : 'Student';
 
   const stats = [
     {

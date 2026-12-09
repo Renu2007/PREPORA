@@ -195,7 +195,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       }
 
       const userId = session.user.id;
-      const emailName = session.user.email?.split('@')[0];
+      const metadataName =
+        typeof session.user.user_metadata?.full_name === 'string'
+          ? session.user.user_metadata.full_name.trim()
+          : '';
       setLoadingUserData(true);
 
       (async () => {
@@ -218,7 +221,11 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
           const row = settingsRes.data as Record<string, unknown>;
           loadedSettings = {
             ...DEFAULT_STUDENT_SETTINGS,
-            displayName: typeof row.display_name === 'string' ? row.display_name : emailName || 'Student',
+            displayName: (() => {
+              const savedName = typeof row.display_name === 'string' ? row.display_name.trim() : '';
+              if (savedName.length > 0 && savedName !== 'Student') return savedName;
+              return metadataName || 'Student';
+            })(),
             academicLevel: typeof row.academic_level === 'string' ? row.academic_level : DEFAULT_STUDENT_SETTINGS.academicLevel,
             preferredDifficulty: (typeof row.preferred_difficulty === 'string'
               ? row.preferred_difficulty
@@ -231,8 +238,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
               : DEFAULT_STUDENT_SETTINGS.showRubricHints,
           };
         } else {
-          // First sign-in for this account: seed a settings row named after the email.
-          loadedSettings = { ...DEFAULT_STUDENT_SETTINGS, displayName: emailName || 'Student' };
+          // First sign-in for this account: seed a settings row with the auth profile name.
+          loadedSettings = { ...DEFAULT_STUDENT_SETTINGS, displayName: metadataName || 'Student' };
           await supabase.from('student_settings').upsert({
             display_name: loadedSettings.displayName,
           });

@@ -9,9 +9,12 @@ interface AuthResult {
 interface AuthContextValue {
   session: Session | null;
   user: User | null;
+  fullName: string;
+  hasFullName: boolean;
   initializing: boolean;
   signIn: (email: string, password: string) => Promise<AuthResult>;
-  signUp: (email: string, password: string) => Promise<AuthResult>;
+  signUp: (fullName: string, email: string, password: string) => Promise<AuthResult>;
+  saveFullName: (fullName: string) => Promise<AuthResult>;
   signOut: () => Promise<void>;
 }
 
@@ -86,13 +89,38 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const signUp = async (email: string, password: string): Promise<AuthResult> => {
+  const signUp = async (fullName: string, email: string, password: string): Promise<AuthResult> => {
     try {
       const { error } = await supabase.auth.signUp({
         email: email.trim(),
         password,
+        options: {
+          data: {
+            full_name: fullName.trim(),
+          },
+        },
       });
       return { error: error ? toFriendlyAuthError(error.message) : null };
+    } catch (err) {
+      return {
+        error: toFriendlyAuthError(err instanceof Error ? err.message : 'Unknown error'),
+      };
+    }
+  };
+
+  const saveFullName = async (fullName: string): Promise<AuthResult> => {
+    try {
+      const { error } = await supabase.auth.updateUser({
+        data: { full_name: fullName.trim() },
+      });
+      if (error) {
+        return { error: toFriendlyAuthError(error.message) };
+      }
+      // Keep the profile table in sync so data reads come from one source of truth.
+      await supabase.from('student_settings').upsert({
+        display_name: fullName.trim(),
+      });
+      return { error: null };
     } catch (err) {
       return {
         error: toFriendlyAuthError(err instanceof Error ? err.message : 'Unknown error'),
@@ -105,8 +133,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const value = useMemo<AuthContextValue>(
-    () => ({ session, user: session?.user ?? null, initializing, signIn, signUp, signOut }),
-    [session, initializing, signIn, signUp, signOut],
+    () => ({
+      session,
+      user: session?.user ?? null,
+      fullName:
+        typeof session?.user?.user_metadata?.full_name === 'string'
+          ? session.user.user_metadata.full_name
+          : '',
+      hasFullName: typeof session?.user?.user_metadata?.full_name === 'string' && session.user.user_metadata.full_name.trim().length > 0,
+      initializing,
+      signIn,
+      signUp,
+      saveFullName,
+      signOut,
+    }),
+    [session, initializing, signIn, signUp, saveFullName, signOut],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

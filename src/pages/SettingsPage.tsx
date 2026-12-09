@@ -4,14 +4,19 @@ import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { useWorkspace } from '@/context/WorkspaceContext';
+import { useAuth } from '@/context/AuthContext';
 import { DIFFICULTY_LEVELS, QUESTION_FORMATS } from '@/styles/tokens';
 import type { DifficultyLevel, QuestionFormat } from '@/styles/tokens';
 import { cn } from '@/lib/cn';
 
 export function SettingsPage() {
   const { settings, updateSettings } = useWorkspace();
+  const { fullName, hasFullName, saveFullName, user } = useAuth();
 
-  const [displayName, setDisplayName] = useState(settings.displayName);
+  const [profileName, setProfileName] = useState(fullName);
+  const [profileSaved, setProfileSaved] = useState(false);
+  const [profileError, setProfileError] = useState<string | null>(null);
+
   const [academicLevel, setAcademicLevel] = useState(settings.academicLevel);
   const [preferredDifficulty, setPreferredDifficulty] = useState<DifficultyLevel>(
     settings.preferredDifficulty,
@@ -20,28 +25,7 @@ export function SettingsPage() {
     settings.preferredFormat,
   );
   const [showRubricHints, setShowRubricHints] = useState(settings.showRubricHints);
-  const [savedNotice, setSavedNotice] = useState(false);
 
-  const [saveError, setSaveError] = useState(false);
-
-  const handleSave = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    setSavedNotice(false);
-    setSaveError(false);
-    const ok = await updateSettings({
-      displayName: displayName.trim() || 'Student',
-      academicLevel: academicLevel.trim() || 'Undergraduate',
-      preferredDifficulty,
-      preferredFormat,
-      showRubricHints,
-    });
-    if (!ok) {
-      setSaveError(true);
-      return;
-    }
-    setSavedNotice(true);
-    window.setTimeout(() => setSavedNotice(false), 3000);
-  };
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
@@ -60,22 +44,67 @@ export function SettingsPage() {
       <div className="grid gap-6 lg:grid-cols-12">
         <Card surface="white" padding="md" className="lg:col-span-7">
           <h2 className="text-lg font-bold text-brand-teal">Student Profile & Defaults</h2>
-          <form onSubmit={handleSave} className="mt-5 space-y-5">
+
+          {!hasFullName && (
+            <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-semibold text-amber-800">
+              Your account does not have a full name saved yet. Add it below so the dashboard
+              greets you by name.
+            </p>
+          )}
+
+          <form
+            onSubmit={async (e: FormEvent<HTMLFormElement>) => {
+              e.preventDefault();
+              setProfileSaved(false);
+              setProfileError(null);
+              if (profileName.trim().length < 2) {
+                setProfileError('Please enter your full name (at least 2 characters).');
+                return;
+              }
+              const result = await saveFullName(profileName);
+              if (result.error) {
+                setProfileError(result.error);
+                return;
+              }
+              await updateSettings({ displayName: profileName.trim() });
+              setProfileSaved(true);
+              window.setTimeout(() => setProfileSaved(false), 3000);
+            }}
+            className="mt-5 space-y-5"
+          >
             <div>
               <label
-                htmlFor="settings-name"
+                htmlFor="settings-fullname"
                 className="block text-xs font-bold uppercase tracking-wider text-brand-teal"
               >
-                Display Name
+                Full Name
               </label>
               <input
-                id="settings-name"
+                id="settings-fullname"
                 type="text"
-                value={displayName}
-                onChange={(e) => setDisplayName(e.target.value)}
+                required
+                minLength={2}
+                autoComplete="name"
+                value={profileName}
+                onChange={(e) => setProfileName(e.target.value)}
+                placeholder="Your full name"
                 className="mt-2 w-full rounded-xl border border-brand-ivory-border bg-brand-ivory/60 px-3.5 py-2.5 text-sm font-medium text-brand-charcoal outline-none focus:border-brand-teal focus:bg-white"
               />
+              <p className="mt-1 text-[11px] text-brand-charcoal-muted">
+                Signed in as {user?.email}
+              </p>
             </div>
+            {profileSaved && (
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-teal">
+                <CheckCircle2 className="h-4 w-4 text-brand-teal" />
+                <span>Full name saved to your account</span>
+              </span>
+            )}
+            {profileError && (
+              <p role="alert" className="text-xs font-semibold text-red-700">
+                {profileError}
+              </p>
+            )}
 
             <div>
               <label
@@ -158,17 +187,6 @@ export function SettingsPage() {
               <Button type="submit" variant="primary" size="md">
                 Save Preferences
               </Button>
-              {savedNotice && (
-                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-teal">
-                  <CheckCircle2 className="h-4 w-4 text-brand-teal" />
-                  <span>Saved to your account</span>
-                </span>
-              )}
-              {saveError && (
-                <span className="text-xs font-semibold text-red-700">
-                  Could not save right now. Please try again.
-                </span>
-              )}
             </div>
           </form>
         </Card>

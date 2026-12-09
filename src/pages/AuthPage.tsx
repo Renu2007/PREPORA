@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { GraduationCap, Loader2, Lock, Mail, RefreshCw } from 'lucide-react';
+import { GraduationCap, Loader2, Lock, Mail, RefreshCw, User as UserIcon } from 'lucide-react';
 import { BrandMark } from '@/components/navigation/BrandMark';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -14,6 +14,7 @@ export function AuthPage() {
   const { signIn, signUp } = useAuth();
 
   const [mode, setMode] = useState<Mode>('sign-in');
+  const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -38,7 +39,10 @@ export function AuthPage() {
     setNotice(null);
     setSubmitting(true);
 
-    const result = mode === 'sign-in' ? await signIn(email, password) : await signUp(email, password);
+    const result =
+      mode === 'sign-in'
+        ? await signIn(email, password)
+        : await signUp(fullName, email, password);
     setSubmitting(false);
 
     if (result.error) {
@@ -62,6 +66,7 @@ export function AuthPage() {
     setMode(next);
     setError(null);
     setNotice(null);
+    setFullName('');
   };
 
   return (
@@ -107,6 +112,30 @@ export function AuthPage() {
           </div>
 
           <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+            {mode === 'sign-up' && (
+              <div>
+                <label
+                  htmlFor="auth-fullname"
+                  className="block text-xs font-bold uppercase tracking-wider text-brand-teal"
+                >
+                  Full Name
+                </label>
+                <div className="relative mt-2">
+                  <UserIcon className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-brand-charcoal-muted" />
+                  <input
+                    id="auth-fullname"
+                    type="text"
+                    required
+                    autoComplete="name"
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    placeholder="e.g., Priya Sharma"
+                    className="w-full rounded-xl border border-brand-ivory-border bg-brand-ivory/60 py-2.5 pl-10 pr-3.5 text-sm font-medium text-brand-charcoal outline-none transition-colors focus:border-brand-teal focus:bg-white"
+                  />
+                </div>
+              </div>
+            )}
+
             <div>
               <label
                 htmlFor="auth-email"
