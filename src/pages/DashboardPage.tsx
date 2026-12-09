@@ -13,6 +13,7 @@ import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { useWorkspace } from '@/context/WorkspaceContext';
+import { useAuth } from '@/context/AuthContext';
 
 const QUICK_TOPICS = [
   {
@@ -40,7 +41,8 @@ const QUICK_TOPICS = [
 
 export function DashboardPage() {
   const navigate = useNavigate();
-  const { currentSet, history, settings, loadSampleSet, viewHistoryAttempt } = useWorkspace();
+  const { currentSet, history, settings, loadingUserData, loadSampleSet, viewHistoryAttempt } = useWorkspace();
+  const { user } = useAuth();
 
   const totalSessions = history.length;
   const totalQuestionsPracticed = history.reduce((acc, item) => acc + item.totalQuestions, 0);
@@ -50,6 +52,8 @@ export function DashboardPage() {
           history.reduce((acc, item) => acc + item.scorePercentage, 0) / totalSessions,
         )
       : 0;
+
+  const displayName = settings.displayName || user?.email?.split('@')[0] || 'Student';
 
   const stats = [
     {
@@ -86,11 +90,11 @@ export function DashboardPage() {
           <div className="flex flex-wrap items-center gap-2.5">
             <Badge tone="lime">Student Dashboard</Badge>
             <span className="text-xs font-semibold text-brand-charcoal-muted">
-              {settings.academicLevel}
+              {user?.email ?? settings.academicLevel}
             </span>
           </div>
           <h1 className="mt-2.5 text-2xl font-extrabold tracking-tight text-brand-teal sm:text-3xl">
-            Welcome back, {settings.displayName}
+            Welcome back, {displayName}
           </h1>
           <p className="mt-1 text-sm text-brand-charcoal-muted">
             Configure practice sets, test active recall, and review explanations in one calm
@@ -221,7 +225,7 @@ export function DashboardPage() {
           <div>
             <h2 className="text-lg font-bold text-brand-teal">Recent Practice History</h2>
             <p className="text-xs text-brand-charcoal-muted">
-              Sample session records and completed attempts from this browser session.
+              Your completed practice attempts, saved to your account.
             </p>
           </div>
           <Button variant="outline" size="sm" to="/history">
@@ -229,6 +233,25 @@ export function DashboardPage() {
           </Button>
         </div>
 
+        {loadingUserData ? (
+          <div className="py-8 text-center">
+            <p className="text-sm font-semibold text-brand-charcoal-muted">
+              Loading your practice history…
+            </p>
+          </div>
+        ) : history.length === 0 ? (
+          <div className="py-8 text-center">
+            <p className="text-base font-bold text-brand-teal">No practice sessions yet</p>
+            <p className="mt-1 text-xs text-brand-charcoal-muted">
+              Generate a question set and complete your first session to see it here.
+            </p>
+            <div className="mt-4">
+              <Button variant="primary" size="sm" to="/generate">
+                Generate Questions
+              </Button>
+            </div>
+          </div>
+        ) : (
         <div className="mt-4 divide-y divide-brand-ivory-border">
           {history.slice(0, 4).map((attempt) => (
             <div
@@ -264,6 +287,7 @@ export function DashboardPage() {
             </div>
           ))}
         </div>
+        )}
       </Card>
     </div>
   );

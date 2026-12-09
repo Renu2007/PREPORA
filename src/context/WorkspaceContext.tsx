@@ -2,7 +2,6 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import {
   buildSampleQuestionSet,
   DEFAULT_STUDENT_SETTINGS,
-  INITIAL_PRACTICE_HISTORY,
   INITIAL_SAMPLE_SET,
 } from '@/data/sampleWorkspaceData';
 import { supabase } from '@/lib/supabase';
@@ -21,6 +20,7 @@ interface WorkspaceContextValue {
   history: PracticeAttemptRecord[];
   settings: StudentSettings;
   savingAttempt: boolean;
+  loadingUserData: boolean;
   loadSampleSet: (config: GenerationConfig) => QuestionSet;
   startSetPractice: (set: QuestionSet) => void;
   selectMcqAnswer: (questionId: string, optionIndex: number) => void;
@@ -37,12 +37,11 @@ const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [currentSet, setCurrentSet] = useState<QuestionSet>(INITIAL_SAMPLE_SET);
   const [activeAnswers, setActiveAnswers] = useState<Record<string, UserAnswerEntry>>({});
-  const [history, setHistory] = useState<PracticeAttemptRecord[]>(INITIAL_PRACTICE_HISTORY);
-  const [latestResult, setLatestResult] = useState<PracticeAttemptRecord | null>(
-    INITIAL_PRACTICE_HISTORY[0],
-  );
+  const [history, setHistory] = useState<PracticeAttemptRecord[]>([]);
+  const [latestResult, setLatestResult] = useState<PracticeAttemptRecord | null>(null);
   const [settings, setSettings] = useState<StudentSettings>(DEFAULT_STUDENT_SETTINGS);
   const [savingAttempt, setSavingAttempt] = useState(false);
+  const [loadingUserData, setLoadingUserData] = useState(true);
 
   const loadSampleSet = useCallback((config: GenerationConfig): QuestionSet => {
     const generatedSample = buildSampleQuestionSet(config);
@@ -179,44 +178,66 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     return true;
   }, []);
 
-  // Hydrate saved data once a signed-in session exists.
+  // Hydrate saved data whenever the signed-in user changes. State is reset on every
+  // user switch so one account's history can never bleed into another's view.
   useEffect(() => {
-    const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === 'SIGNED_OUT') {
-        setHistory(INITIAL_PRACTICE_HISTORY);
-        setLatestResult(INITIAL_PRACTICE_HISTORY[0]);
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_OUT' || !session?.user) {
+        setHistory([]);
+        setLatestResult(null);
         setSettings(DEFAULT_STUDENT_SETTINGS);
         setCurrentSet(INITIAL_SAMPLE_SET);
         setActiveAnswers({});
+        setLoadingUserData(false);
         return;
       }
-      if (!session) return;
+
+      const userId = session.user.id;
+      const emailName = session.user.email?.split('@')[0];
+      setLoadingUserData(true);
 
       (async () => {
         const [settingsRes, attemptsRes] = await Promise.all([
-          supabase.from('student_settings').select('*').maybeSingle(),
+          supabase.from('student_settings').select('*').eq('user_id', userId).maybeSingle(),
           supabase
             .from('practice_attempts')
             .select('*')
+            .eq('user_id', userId)
             .order('completed_at', { ascending: false })
             .limit(50),
         ]);
 
+        // Ignore stale responses if the signed-in user changed while loading.
+        const current = (await supabase.auth.getSession()).data.session?.user;
+        if (current?.id !== userId) return;
+
+        let loadedSettings = DEFAULT_STUDENT_SETTINGS;
         if (settingsRes.data) {
           const row = settingsRes.data as Record<string, unknown>;
-          setSettings((prev) => ({
-            ...prev,
-            displayName: typeof row.display_name === 'string' ? row.display_name : prev.displayName,
-            academicLevel: typeof row.academic_level === 'string' ? row.academic_level : prev.academicLevel,
+          loadedSettings = {
+            ...DEFAULT_STUDENT_SETTINGS,
+            displayName: typeof row.display_name === 'string' ? row.display_name : emailName || 'Student',
+            academicLevel: typeof row.academic_level === 'string' ? row.academic_level : DEFAULT_STUDENT_SETTINGS.academicLevel,
             preferredDifficulty: (typeof row.preferred_difficulty === 'string'
               ? row.preferred_difficulty
-              : prev.preferredDifficulty) as StudentSettings['preferredDifficulty'],
+              : DEFAULT_STUDENT_SETTINGS.preferredDifficulty) as StudentSettings['preferredDifficulty'],
             preferredFormat: (typeof row.preferred_format === 'string'
               ? row.preferred_format
-              : prev.preferredFormat) as StudentSettings['preferredFormat'],
-            showRubricHints: typeof row.show_rubric_hints === 'boolean' ? row.show_rubric_hints : prev.showRubricHints,
-          }));
+              : DEFAULT_STUDENT_SETTINGS.preferredFormat) as StudentSettings['preferredFormat'],
+            showRubricHints: typeof row.show_rubric_hints === 'boolean'
+              ? row.show_rubric_hints
+              : DEFAULT_STUDENT_SETTINGS.showRubricHints,
+          };
+        } else {
+          // First sign-in for this account: seed a settings row named after the email.
+          loadedSettings = { ...DEFAULT_STUDENT_SETTINGS, displayName: emailName || 'Student' };
+          await supabase.from('student_settings').upsert({
+            display_name: loadedSettings.displayName,
+          });
         }
+        setSettings(loadedSettings);
 
         if (attemptsRes.data) {
           const rows: PracticeAttemptRecord[] = attemptsRes.data.map((row) => ({
@@ -237,14 +258,16 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
           }));
           setHistory(rows);
           setLatestResult(rows[0] ?? null);
-        } else if (attemptsRes.error) {
-          // Keep sample history visible when the load fails; do not wipe state.
+        } else {
+          setHistory([]);
+          setLatestResult(null);
         }
+        setLoadingUserData(false);
       })();
     });
 
     return () => {
-      authListener.subscription.unsubscribe();
+      subscription.unsubscribe();
     };
   }, []);
 
@@ -256,6 +279,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       history,
       settings,
       savingAttempt,
+      loadingUserData,
       loadSampleSet,
       startSetPractice,
       selectMcqAnswer,
@@ -266,7 +290,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       viewHistoryAttempt,
       updateSettings,
     }),
-    [currentSet, activeAnswers, latestResult, history, settings, savingAttempt, loadSampleSet, startSetPractice, selectMcqAnswer, setWrittenResponse, setSelfMarkedCorrect, submitPracticeSession, resetCurrentPractice, viewHistoryAttempt, updateSettings],
+    [currentSet, activeAnswers, latestResult, history, settings, savingAttempt, loadingUserData, loadSampleSet, startSetPractice, selectMcqAnswer, setWrittenResponse, setSelfMarkedCorrect, submitPracticeSession, resetCurrentPractice, viewHistoryAttempt, updateSettings],
   );
 
   return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;

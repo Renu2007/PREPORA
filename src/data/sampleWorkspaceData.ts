@@ -348,8 +348,8 @@ export const INITIAL_PRACTICE_HISTORY: PracticeAttemptRecord[] = [
 ];
 
 export const DEFAULT_STUDENT_SETTINGS: StudentSettings = {
-  displayName: 'Aarav Mehta',
-  academicLevel: 'Undergraduate · Year 2',
+  displayName: 'Student',
+  academicLevel: 'Undergraduate',
   preferredDifficulty: 'Medium',
   preferredFormat: 'MCQ',
   showRubricHints: true,
