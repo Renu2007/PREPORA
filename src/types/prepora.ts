@@ -40,6 +40,7 @@ export interface UserAnswerEntry {
   selectedOptionIndex?: number | null;
   writtenResponse?: string;
   selfMarkedCorrect?: boolean | null;
+  checked?: boolean;
 }
 
 export interface PracticeAttemptRecord {
@@ -66,4 +67,15 @@ export interface StudentSettings {
   preferredFormat: QuestionFormat;
   showRubricHints: boolean;
   compactView: boolean;
+}
+
+export interface CrudResult {
+  ok: boolean;
+  error: string | null;
+}
+
+export interface SaveAttemptResult {
+  record: PracticeAttemptRecord;
+  saved: boolean;
+  saveError: string | null;
 }

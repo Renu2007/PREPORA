@@ -1,0 +1,8 @@
+{
+  "name": "PREPORA",
+  "description": "PREPORA — AI-Powered Practice Question Generator. Prepare. Practise. Progress.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

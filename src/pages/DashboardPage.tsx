@@ -1,7 +1,9 @@
+import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
   Award,
+  BarChart3,
   BookOpenCheck,
   CheckCircle2,
   Clock,
@@ -14,43 +16,26 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import { useAuth } from '@/context/AuthContext';
-
-const QUICK_TOPICS = [
-  {
-    subject: 'Cell Biology',
-    topic: 'Oxidative Phosphorylation',
-    difficulty: 'Medium' as const,
-    questionType: 'MCQ' as const,
-    questionCount: 3,
-  },
-  {
-    subject: 'Computer Science',
-    topic: 'Hash Tables & Collisions',
-    difficulty: 'Easy' as const,
-    questionType: 'Short Answer' as const,
-    questionCount: 2,
-  },
-  {
-    subject: 'Macroeconomics',
-    topic: 'Monetary Policy Transmission',
-    difficulty: 'Hard' as const,
-    questionType: 'Long Answer' as const,
-    questionCount: 2,
-  },
-];
+import { SUBJECT_CATALOG } from '@/data/subjectCatalog';
 
 export function DashboardPage() {
   const navigate = useNavigate();
-  const { currentSet, history, settings, loadingUserData, loadSampleSet, viewHistoryAttempt } = useWorkspace();
+  const {
+    currentSet,
+    savedSets,
+    history,
+    settings,
+    loadingUserData,
+    viewHistoryAttempt,
+  } = useWorkspace();
   const { user, fullName, hasFullName } = useAuth();
 
-  const totalSessions = history.length;
+  const totalSets = savedSets.length;
+  const totalAttempts = history.length;
   const totalQuestionsPracticed = history.reduce((acc, item) => acc + item.totalQuestions, 0);
   const avgScore =
-    totalSessions > 0
-      ? Math.round(
-          history.reduce((acc, item) => acc + item.scorePercentage, 0) / totalSessions,
-        )
+    totalAttempts > 0
+      ? Math.round(history.reduce((acc, item) => acc + item.scorePercentage, 0) / totalAttempts)
       : 0;
 
   const displayName = hasFullName
@@ -59,17 +44,44 @@ export function DashboardPage() {
       ? settings.displayName
       : 'Student';
 
+  const subjectProgress = useMemo(() => {
+    return SUBJECT_CATALOG.map((subjectEntry) => {
+      const setsForSubject = savedSets.filter(
+        (s) => s.subject.toLowerCase() === subjectEntry.name.toLowerCase(),
+      );
+      const attemptsForSubject = history.filter(
+        (h) => h.subject.toLowerCase() === subjectEntry.name.toLowerCase(),
+      );
+      const totalQ = attemptsForSubject.reduce((sum, a) => sum + a.totalQuestions, 0);
+      const totalCorrect = attemptsForSubject.reduce((sum, a) => sum + a.correctCount, 0);
+      const avg = totalQ > 0 ? Math.round((totalCorrect / totalQ) * 100) : 0;
+
+      return {
+        ...subjectEntry,
+        setsCount: setsForSubject.length,
+        attemptsCount: attemptsForSubject.length,
+        avgScore: avg,
+      };
+    });
+  }, [savedSets, history]);
+
   const stats = [
     {
-      label: 'Practice Sessions',
-      value: String(totalSessions),
-      sub: 'Sample & session runs',
+      label: 'Total Practice Sets',
+      value: String(totalSets),
+      sub: 'Saved to your account',
+      icon: Layers,
+    },
+    {
+      label: 'Total Attempts',
+      value: String(totalAttempts),
+      sub: 'Completed sessions',
       icon: Clock,
     },
     {
-      label: 'Average Accuracy',
+      label: 'Average Score',
       value: `${avgScore}%`,
-      sub: 'Across completed sets',
+      sub: totalAttempts > 0 ? `Across ${totalQuestionsPracticed} questions` : 'Complete a session',
       icon: Award,
     },
     {
@@ -77,12 +89,6 @@ export function DashboardPage() {
       value: String(totalQuestionsPracticed),
       sub: 'MCQ · Short · Long',
       icon: CheckCircle2,
-    },
-    {
-      label: 'Active Set Ready',
-      value: `${currentSet.questions.length} Qs`,
-      sub: currentSet.format,
-      icon: Layers,
     },
   ];
 
@@ -101,20 +107,21 @@ export function DashboardPage() {
             Welcome back, {displayName}
           </h1>
           <p className="mt-1 text-sm text-brand-charcoal-muted">
-            Configure practice sets, test active recall, and review explanations in one calm
-            workspace.
+            Track your saved practice sets, test active recall, and monitor subject-wise mastery.
           </p>
         </div>
 
         <div className="flex flex-wrap gap-3">
-          <Button
-            variant="outline"
-            size="md"
-            to="/practice"
-            leftIcon={<PlayCircle className="h-4 w-4" />}
-          >
-            Resume Active Set
-          </Button>
+          {currentSet && currentSet.questions.length > 0 && (
+            <Button
+              variant="outline"
+              size="md"
+              to="/practice"
+              leftIcon={<PlayCircle className="h-4 w-4" />}
+            >
+              Resume Active Set
+            </Button>
+          )}
           <Button
             variant="primary"
             size="md"
@@ -149,87 +156,155 @@ export function DashboardPage() {
         })}
       </div>
 
-      {/* Active Set + Quick Launchers */}
+      {/* Active Set + Subject-wise Progress */}
       <div className="grid gap-6 lg:grid-cols-12">
-        <Card surface="teal" padding="md" className="flex flex-col justify-between lg:col-span-7">
-          <div>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <Badge tone="lime">Ready to Practice</Badge>
-              <span className="text-xs font-semibold text-brand-ivory/75">
-                {currentSet.isSamplePreview ? 'Sample Question Set' : 'Custom Set'}
-              </span>
-            </div>
+        <Card surface="teal" padding="md" className="flex flex-col justify-between lg:col-span-6">
+          {currentSet && currentSet.questions.length > 0 ? (
+            <>
+              <div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Badge tone="lime">Ready to Practice</Badge>
+                  <span className="text-xs font-semibold text-brand-ivory/75">
+                    {currentSet.subject}
+                  </span>
+                </div>
 
-            <h2 className="mt-4 text-xl font-extrabold text-brand-ivory sm:text-2xl">
-              {currentSet.title}
-            </h2>
-            <p className="mt-2 text-sm leading-relaxed text-brand-ivory/80">
-              {currentSet.questions.length} {currentSet.format} question
-              {currentSet.questions.length === 1 ? '' : 's'} calibrated at{' '}
-              <strong className="text-brand-lime">{currentSet.difficulty}</strong> difficulty.
-              Launch interactive mode to select or draft answers and review detailed solutions.
-            </p>
-          </div>
+                <h2 className="mt-4 text-xl font-extrabold text-brand-ivory sm:text-2xl">
+                  {currentSet.title}
+                </h2>
+                <p className="mt-2 text-sm leading-relaxed text-brand-ivory/80">
+                  {currentSet.questions.length} {currentSet.format} question
+                  {currentSet.questions.length === 1 ? '' : 's'} calibrated at{' '}
+                  <strong className="text-brand-lime">{currentSet.difficulty}</strong> difficulty.
+                  Launch interactive mode to check answers and review explanations.
+                </p>
+              </div>
 
-          <div className="mt-6 flex flex-wrap gap-3 border-t border-brand-ivory/15 pt-5">
-            <Button
-              variant="lime"
-              size="md"
-              to="/practice"
-              rightIcon={<ArrowRight className="h-4 w-4" />}
-            >
-              Start Practice Session
-            </Button>
-            <Button variant="ivory" size="md" to="/generate">
-              Inspect or Change Set
-            </Button>
-          </div>
+              <div className="mt-6 flex flex-wrap gap-3 border-t border-brand-ivory/15 pt-5">
+                <Button
+                  variant="lime"
+                  size="md"
+                  to="/practice"
+                  rightIcon={<ArrowRight className="h-4 w-4" />}
+                >
+                  Start Practice Session
+                </Button>
+                <Button variant="ivory" size="md" to="/generate">
+                  Inspect or Edit Set
+                </Button>
+              </div>
+            </>
+          ) : (
+            <>
+              <div>
+                <Badge tone="lime">Get Started</Badge>
+                <h2 className="mt-4 text-xl font-extrabold text-brand-ivory sm:text-2xl">
+                  Generate your first AI practice set
+                </h2>
+                <p className="mt-2 text-sm leading-relaxed text-brand-ivory/80">
+                  Pick from C Programming, Python Programming, Data Structures, DBMS, Operating
+                  Systems, or Computer Networks to build a tailored question set saved to your
+                  account.
+                </p>
+              </div>
+
+              <div className="mt-6 flex flex-wrap gap-3 border-t border-brand-ivory/15 pt-5">
+                <Button
+                  variant="lime"
+                  size="md"
+                  to="/generate"
+                  rightIcon={<ArrowRight className="h-4 w-4" />}
+                >
+                  Open Question Studio
+                </Button>
+              </div>
+            </>
+          )}
         </Card>
 
-        <Card surface="white" padding="md" className="lg:col-span-5">
+        <Card surface="white" padding="md" className="lg:col-span-6">
           <div className="flex items-center justify-between gap-2 border-b border-brand-ivory-border pb-3.5">
             <div className="flex items-center gap-2">
-              <BookOpenCheck className="h-4 w-4 text-brand-teal" />
+              <BarChart3 className="h-4 w-4 text-brand-teal" />
               <h2 className="text-sm font-bold uppercase tracking-wider text-brand-teal">
-                Quick Sample Presets
+                Subject-wise Progress
               </h2>
             </div>
-            <Badge tone="ivory">UI Preview</Badge>
+            <Badge tone="ivory">6 Core Subjects</Badge>
           </div>
 
-          <div className="mt-4 space-y-3">
-            {QUICK_TOPICS.map((preset) => (
-              <button
-                key={`${preset.subject}-${preset.questionType}`}
-                type="button"
-                onClick={() => {
-                  loadSampleSet(preset);
-                  navigate('/practice');
-                }}
-                className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-brand-ivory-border bg-brand-ivory/70 px-4 py-3 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-teal/40 hover:bg-white hover:shadow-sm"
-              >
-                <div>
-                  <p className="text-sm font-bold text-brand-teal">
-                    {preset.subject}: {preset.topic}
-                  </p>
-                  <p className="mt-0.5 text-xs text-brand-charcoal-muted">
-                    {preset.questionCount} Qs · {preset.questionType} · {preset.difficulty}
-                  </p>
+          <div className="mt-4 space-y-3.5">
+            {subjectProgress.map((item) => (
+              <div key={item.id}>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/generate?subject=${encodeURIComponent(item.name)}`)}
+                    className="cursor-pointer font-bold text-brand-teal hover:underline"
+                  >
+                    {item.name}
+                  </button>
+                  <span className="font-semibold text-brand-charcoal-muted">
+                    {item.setsCount} {item.setsCount === 1 ? 'set' : 'sets'} · {item.attemptsCount}{' '}
+                    {item.attemptsCount === 1 ? 'attempt' : 'attempts'} ·{' '}
+                    <strong className="text-brand-teal">
+                      {item.attemptsCount > 0 ? `${item.avgScore}%` : '—'}
+                    </strong>
+                  </span>
                 </div>
-                <ArrowRight className="h-4 w-4 shrink-0 text-brand-teal" />
-              </button>
+                <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-brand-ivory-muted">
+                  <div
+                    className="h-full rounded-full bg-brand-teal transition-all duration-500"
+                    style={{ width: `${item.attemptsCount > 0 ? item.avgScore : 0}%` }}
+                  />
+                </div>
+              </div>
             ))}
           </div>
         </Card>
       </div>
 
-      {/* Recent Practice History */}
+      {/* Quick Subject Launchers */}
+      <Card surface="white" padding="md">
+        <div className="flex items-center justify-between gap-2 border-b border-brand-ivory-border pb-3.5">
+          <div className="flex items-center gap-2">
+            <BookOpenCheck className="h-4 w-4 text-brand-teal" />
+            <h2 className="text-sm font-bold uppercase tracking-wider text-brand-teal">
+              Quick Subject Studio
+            </h2>
+          </div>
+          <span className="text-xs font-semibold text-brand-charcoal-muted">
+            Click a subject to generate questions
+          </span>
+        </div>
+
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {SUBJECT_CATALOG.map((subj) => (
+            <button
+              key={subj.id}
+              type="button"
+              onClick={() => navigate(`/generate?subject=${encodeURIComponent(subj.name)}`)}
+              className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-brand-ivory-border bg-brand-ivory/70 px-4 py-3 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-teal/40 hover:bg-white hover:shadow-sm"
+            >
+              <div>
+                <p className="text-sm font-bold text-brand-teal">{subj.name}</p>
+                <p className="mt-0.5 text-xs text-brand-charcoal-muted">
+                  {subj.topics.length} syllabus topics
+                </p>
+              </div>
+              <ArrowRight className="h-4 w-4 shrink-0 text-brand-teal" />
+            </button>
+          ))}
+        </div>
+      </Card>
+
+      {/* Recent Activity */}
       <Card surface="white" padding="md">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-brand-ivory-border pb-4">
           <div>
-            <h2 className="text-lg font-bold text-brand-teal">Recent Practice History</h2>
+            <h2 className="text-lg font-bold text-brand-teal">Recent Activity</h2>
             <p className="text-xs text-brand-charcoal-muted">
-              Your completed practice attempts, saved to your account.
+              Your latest completed practice attempts stored in your account.
             </p>
           </div>
           <Button variant="outline" size="sm" to="/history">
@@ -245,9 +320,9 @@ export function DashboardPage() {
           </div>
         ) : history.length === 0 ? (
           <div className="py-8 text-center">
-            <p className="text-base font-bold text-brand-teal">No practice sessions yet</p>
+            <p className="text-base font-bold text-brand-teal">No practice attempts yet</p>
             <p className="mt-1 text-xs text-brand-charcoal-muted">
-              Generate a question set and complete your first session to see it here.
+              Generate a question set and complete your first practice session to track progress.
             </p>
             <div className="mt-4">
               <Button variant="primary" size="sm" to="/generate">
@@ -256,41 +331,42 @@ export function DashboardPage() {
             </div>
           </div>
         ) : (
-        <div className="mt-4 divide-y divide-brand-ivory-border">
-          {history.slice(0, 4).map((attempt) => (
-            <div
-              key={attempt.id}
-              className="flex flex-col justify-between gap-3 py-3.5 sm:flex-row sm:items-center"
-            >
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-sm font-bold text-brand-teal">{attempt.setTitle}</p>
-                  {attempt.isSample && <Badge tone="ivory">Sample</Badge>}
+          <div className="mt-4 divide-y divide-brand-ivory-border">
+            {history.slice(0, 5).map((attempt) => (
+              <div
+                key={attempt.id}
+                className="flex flex-col justify-between gap-3 py-3.5 sm:flex-row sm:items-center"
+              >
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-sm font-bold text-brand-teal">{attempt.setTitle}</p>
+                    <Badge tone="ivory">{attempt.subject}</Badge>
+                  </div>
+                  <p className="mt-0.5 text-xs text-brand-charcoal-muted">
+                    {attempt.format} · {attempt.difficulty} · {attempt.correctCount}/
+                    {attempt.totalQuestions} correct ·{' '}
+                    {new Date(attempt.completedAt).toLocaleDateString()}
+                  </p>
                 </div>
-                <p className="mt-0.5 text-xs text-brand-charcoal-muted">
-                  {attempt.format} · {attempt.difficulty} · {attempt.correctCount}/
-                  {attempt.totalQuestions} correct
-                </p>
-              </div>
 
-              <div className="flex items-center gap-3">
-                <Badge tone={attempt.scorePercentage >= 75 ? 'lime' : 'outline'}>
-                  {attempt.scorePercentage}% Score
-                </Badge>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    viewHistoryAttempt(attempt);
-                    navigate('/results');
-                  }}
-                >
-                  Review
-                </Button>
+                <div className="flex items-center gap-3">
+                  <Badge tone={attempt.scorePercentage >= 75 ? 'lime' : 'outline'}>
+                    {attempt.scorePercentage}% Score
+                  </Badge>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      viewHistoryAttempt(attempt);
+                      navigate('/results');
+                    }}
+                  >
+                    Review
+                  </Button>
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
         )}
       </Card>
     </div>

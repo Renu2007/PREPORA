@@ -1,13 +1,16 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
+  AlertCircle,
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
   Eye,
   EyeOff,
   Flag,
+  Loader2,
   RotateCcw,
+  XCircle,
 } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
@@ -19,11 +22,15 @@ export function PracticePage() {
   const navigate = useNavigate();
   const {
     currentSet,
+    savedSets,
     activeAnswers,
     settings,
+    savingAttempt,
+    selectCurrentSet,
     selectMcqAnswer,
     setWrittenResponse,
     setSelfMarkedCorrect,
+    markQuestionChecked,
     submitPracticeSession,
     resetCurrentPractice,
   } = useWorkspace();
@@ -31,15 +38,55 @@ export function PracticePage() {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [showRubric, setShowRubric] = useState(false);
 
+  if (!currentSet || currentSet.questions.length === 0) {
+    return (
+      <Card surface="white" padding="lg" className="text-center">
+        <h1 className="text-xl font-bold text-brand-teal">No active question set</h1>
+        <p className="mt-2 text-sm text-brand-charcoal-muted">
+          Generate a new AI question set or pick one of your saved sets to start practicing.
+        </p>
+
+        {savedSets.length > 0 && (
+          <div className="mx-auto mt-5 max-w-md space-y-2 text-left">
+            <p className="text-xs font-bold uppercase tracking-wider text-brand-teal">
+              Your Saved Sets
+            </p>
+            {savedSets.slice(0, 3).map((set) => (
+              <button
+                key={set.id}
+                type="button"
+                onClick={() => selectCurrentSet(set)}
+                className="flex w-full cursor-pointer items-center justify-between rounded-xl border border-brand-ivory-border bg-brand-ivory/70 px-4 py-3 text-left text-sm font-bold text-brand-teal hover:border-brand-teal/40 hover:bg-white"
+              >
+                <span>{set.title}</span>
+                <span className="text-xs font-semibold text-brand-charcoal-muted">
+                  {set.questions.length} Qs · {set.format}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div className="mt-6">
+          <Button variant="primary" to="/generate">
+            Go to Generate Questions
+          </Button>
+        </div>
+      </Card>
+    );
+  }
+
   const questions = currentSet.questions;
   const safeIndex = Math.min(currentIndex, Math.max(0, questions.length - 1));
   const question = questions[safeIndex];
   const currentEntry = question ? activeAnswers[question.id] : undefined;
+  const isChecked = Boolean(currentEntry?.checked);
 
   const answeredCount = questions.filter((q) => {
     const entry = activeAnswers[q.id];
     if (!entry) return false;
-    if (q.format === 'MCQ') return entry.selectedOptionIndex !== undefined && entry.selectedOptionIndex !== null;
+    if (q.format === 'MCQ')
+      return entry.selectedOptionIndex !== undefined && entry.selectedOptionIndex !== null;
     return Boolean(entry.writtenResponse?.trim()) || entry.selfMarkedCorrect !== undefined;
   }).length;
 
@@ -56,21 +103,14 @@ export function PracticePage() {
     navigate('/results');
   };
 
-  if (!question) {
-    return (
-      <Card surface="white" padding="lg" className="text-center">
-        <h1 className="text-xl font-bold text-brand-teal">No active question set</h1>
-        <p className="mt-2 text-sm text-brand-charcoal-muted">
-          Load a sample question set from Question Studio first.
-        </p>
-        <div className="mt-6">
-          <Button variant="primary" to="/generate">
-            Go to Generate Questions
-          </Button>
-        </div>
-      </Card>
-    );
-  }
+  const hasSelectedMcq =
+    question.format === 'MCQ' &&
+    currentEntry?.selectedOptionIndex !== undefined &&
+    currentEntry?.selectedOptionIndex !== null;
+  const isMcqCorrect =
+    question.format === 'MCQ' &&
+    hasSelectedMcq &&
+    currentEntry?.selectedOptionIndex === question.correctOptionIndex;
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
@@ -79,7 +119,6 @@ export function PracticePage() {
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone="lime">Interactive Practice</Badge>
-            {currentSet.isSamplePreview && <Badge tone="ivory">Sample Set</Badge>}
             <span className="text-xs font-semibold text-brand-charcoal-muted">
               {answeredCount} of {questions.length} answered
             </span>
@@ -178,27 +217,47 @@ export function PracticePage() {
           <div className="mt-6 space-y-3" role="radiogroup" aria-label="Answer options">
             {question.options.map((option, optIdx) => {
               const isSelected = currentEntry?.selectedOptionIndex === optIdx;
+              const isCorrectOption = question.correctOptionIndex === optIdx;
+
               return (
                 <button
-                  key={option}
+                  key={`${optIdx}-${option}`}
                   type="button"
                   role="radio"
                   aria-checked={isSelected}
                   onClick={() => selectMcqAnswer(question.id, optIdx)}
                   className={cn(
                     'flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border px-4 py-3.5 text-left text-sm font-medium transition-all duration-200',
-                    isSelected
-                      ? 'border-brand-teal bg-brand-lime-soft font-semibold text-brand-teal shadow-sm'
-                      : 'border-brand-ivory-border bg-brand-ivory/50 text-brand-charcoal hover:border-brand-teal/40 hover:bg-white',
+                    !isChecked &&
+                      isSelected &&
+                      'border-brand-teal bg-brand-lime-soft font-semibold text-brand-teal shadow-sm',
+                    !isChecked &&
+                      !isSelected &&
+                      'border-brand-ivory-border bg-brand-ivory/50 text-brand-charcoal hover:border-brand-teal/40 hover:bg-white',
+                    isChecked &&
+                      isCorrectOption &&
+                      'border-brand-teal bg-brand-lime-soft font-semibold text-brand-teal shadow-sm',
+                    isChecked &&
+                      isSelected &&
+                      !isCorrectOption &&
+                      'border-red-300 bg-red-50 font-semibold text-red-800',
+                    isChecked &&
+                      !isSelected &&
+                      !isCorrectOption &&
+                      'border-brand-ivory-border bg-brand-ivory/40 text-brand-charcoal-muted',
                   )}
                 >
                   <span className="flex items-center gap-3.5">
                     <span
                       className={cn(
                         'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border text-xs font-bold transition-colors',
-                        isSelected
+                        isChecked && isCorrectOption
                           ? 'border-brand-teal bg-brand-teal text-brand-lime'
-                          : 'border-brand-ivory-border bg-white text-brand-teal',
+                          : isChecked && isSelected && !isCorrectOption
+                            ? 'border-red-500 bg-red-600 text-white'
+                            : isSelected
+                              ? 'border-brand-teal bg-brand-teal text-brand-lime'
+                              : 'border-brand-ivory-border bg-white text-brand-teal',
                       )}
                     >
                       {String.fromCharCode(65 + optIdx)}
@@ -206,7 +265,15 @@ export function PracticePage() {
                     <span>{option}</span>
                   </span>
 
-                  {isSelected && <CheckCircle2 className="h-5 w-5 shrink-0 text-brand-teal" />}
+                  {isChecked && isCorrectOption && (
+                    <CheckCircle2 className="h-5 w-5 shrink-0 text-brand-teal" />
+                  )}
+                  {isChecked && isSelected && !isCorrectOption && (
+                    <XCircle className="h-5 w-5 shrink-0 text-red-600" />
+                  )}
+                  {!isChecked && isSelected && (
+                    <CheckCircle2 className="h-5 w-5 shrink-0 text-brand-teal" />
+                  )}
                 </button>
               );
             })}
@@ -241,12 +308,12 @@ export function PracticePage() {
               <div className="rounded-2xl border border-brand-ivory-border bg-brand-ivory p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-bold text-brand-teal">
-                    Self-Check Against Sample Rubric
+                    Self-Check Against Rubric
                   </span>
                   <button
                     type="button"
                     onClick={() => setShowRubric((prev) => !prev)}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-brand-teal border border-brand-ivory-border hover:bg-brand-lime-soft"
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-brand-ivory-border bg-white px-3 py-1.5 text-xs font-bold text-brand-teal hover:bg-brand-lime-soft"
                   >
                     {showRubric ? (
                       <>
@@ -262,7 +329,7 @@ export function PracticePage() {
                   </button>
                 </div>
 
-                {showRubric && question.rubricPoints && (
+                {(showRubric || isChecked) && question.rubricPoints && (
                   <ul className="mt-3 space-y-1.5 text-xs text-brand-charcoal">
                     {question.rubricPoints.map((pt) => (
                       <li key={pt} className="flex items-start gap-2">
@@ -307,6 +374,63 @@ export function PracticePage() {
           </div>
         )}
 
+        {/* Immediate answer check & feedback */}
+        <div className="mt-5">
+          {!isChecked ? (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={question.format === 'MCQ' && !hasSelectedMcq}
+              onClick={() => markQuestionChecked(question.id)}
+              leftIcon={<CheckCircle2 className="h-4 w-4" />}
+            >
+              Check Answer &amp; Explanation
+            </Button>
+          ) : (
+            <div
+              className={cn(
+                'rounded-2xl border p-4 text-xs leading-relaxed',
+                question.format === 'MCQ'
+                  ? isMcqCorrect
+                    ? 'border-brand-teal/30 bg-brand-lime-soft/60 text-brand-teal'
+                    : 'border-red-200 bg-red-50 text-red-900'
+                  : 'border-brand-teal/25 bg-brand-ivory text-brand-charcoal',
+              )}
+            >
+              {question.format === 'MCQ' ? (
+                <div className="flex items-center gap-2 font-bold">
+                  {isMcqCorrect ? (
+                    <>
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-brand-teal" />
+                      <span>Correct! Well done.</span>
+                    </>
+                  ) : (
+                    <>
+                      <AlertCircle className="h-4 w-4 shrink-0 text-red-700" />
+                      <span>
+                        Incorrect. Correct answer: <strong>{question.modelAnswer}</strong>
+                      </span>
+                    </>
+                  )}
+                </div>
+              ) : (
+                <div>
+                  <p className="font-bold uppercase tracking-wider text-brand-teal">
+                    Model Answer
+                  </p>
+                  <p className="mt-1 text-sm font-medium text-brand-charcoal">
+                    {question.modelAnswer}
+                  </p>
+                </div>
+              )}
+              <p className="mt-2 text-brand-charcoal-muted">
+                <strong className="text-brand-teal">Explanation: </strong>
+                {question.explanation}
+              </p>
+            </div>
+          )}
+        </div>
+
         {/* Question navigation footer */}
         <div className="mt-8 flex flex-col-reverse gap-3 border-t border-brand-ivory-border pt-5 sm:flex-row sm:items-center sm:justify-between">
           <Button
@@ -333,10 +457,17 @@ export function PracticePage() {
               <Button
                 variant="lime"
                 size="md"
+                disabled={savingAttempt}
                 onClick={handleFinish}
-                rightIcon={<Flag className="h-4 w-4" />}
+                rightIcon={
+                  savingAttempt ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Flag className="h-4 w-4" />
+                  )
+                }
               >
-                Submit & View Results
+                {savingAttempt ? 'Saving Attempt…' : 'Submit & View Results'}
               </Button>
             )}
           </div>

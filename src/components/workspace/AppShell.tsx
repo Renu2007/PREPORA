@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { Link, NavLink, Outlet } from 'react-router-dom';
 import {
+  AlertTriangle,
   ArrowLeft,
   History,
   LayoutDashboard,
   Menu,
   PlayCircle,
+  RefreshCw,
   Settings,
   Sparkles,
   X,
@@ -26,7 +28,7 @@ const SIDEBAR_ITEMS = [
 
 export function AppShell() {
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const { settings } = useWorkspace();
+  const { settings, dbError, refreshWorkspaceData } = useWorkspace();
   const { user, signOut } = useAuth();
 
   const handleSignOut = async () => {
@@ -113,7 +115,12 @@ export function AppShell() {
             <BrandMark to="/" />
           </div>
 
-          <Button variant="primary" size="sm" to="/generate" leftIcon={<Sparkles className="h-3.5 w-3.5" />}>
+          <Button
+            variant="primary"
+            size="sm"
+            to="/generate"
+            leftIcon={<Sparkles className="h-3.5 w-3.5" />}
+          >
             Generate
           </Button>
         </header>
@@ -144,19 +151,59 @@ export function AppShell() {
                 {renderNavLinks(() => setDrawerOpen(false))}
               </div>
 
-              <Link
-                to="/"
-                onClick={() => setDrawerOpen(false)}
-                className="flex cursor-pointer items-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-semibold text-brand-ivory/80 hover:bg-brand-ivory/10 hover:text-brand-lime"
-              >
-                <ArrowLeft className="h-3.5 w-3.5" />
-                <span>Back to Landing Page</span>
-              </Link>
+              <div className="space-y-3">
+                <div className="rounded-2xl border border-brand-ivory/15 bg-brand-teal-deep/75 p-3.5">
+                  <p className="text-xs font-bold text-brand-lime">{settings.displayName}</p>
+                  <p className="mt-0.5 truncate text-[11px] text-brand-ivory/75">{user?.email}</p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDrawerOpen(false);
+                      handleSignOut();
+                    }}
+                    className="mt-2.5 w-full cursor-pointer rounded-lg border border-brand-ivory/20 py-1.5 text-[11px] font-bold text-brand-ivory/85 transition-colors hover:bg-brand-ivory/10 hover:text-brand-lime"
+                  >
+                    Sign Out
+                  </button>
+                </div>
+
+                <Link
+                  to="/"
+                  onClick={() => setDrawerOpen(false)}
+                  className="flex cursor-pointer items-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-semibold text-brand-ivory/80 hover:bg-brand-ivory/10 hover:text-brand-lime"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  <span>Back to Landing Page</span>
+                </Link>
+              </div>
             </div>
           </div>
         )}
 
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
+          {dbError && (
+            <div
+              role="alert"
+              className="mb-6 flex flex-col justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-xs font-semibold text-red-800 shadow-sm sm:flex-row sm:items-center"
+            >
+              <div className="flex items-start gap-2.5">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-700" />
+                <div>
+                  <p className="font-bold">Database Connection Error</p>
+                  <p className="mt-0.5 text-red-700">{dbError}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => refreshWorkspaceData()}
+                className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-red-200 bg-white px-3 py-1.5 text-xs font-bold text-red-700 transition-colors hover:bg-red-100"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                <span>Retry</span>
+              </button>
+            </div>
+          )}
+
           <Outlet />
         </main>
       </div>
