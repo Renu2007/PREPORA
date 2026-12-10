@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import express, { type Request, type Response } from 'express';
+import { fileURLToPath } from 'node:url';
+import express, { type Express, type Request, type Response } from 'express';
 import { GoogleGenAI, Type } from '@google/genai';
 
 try {
@@ -323,12 +324,12 @@ Return ONLY valid JSON matching the schema with exactly ${questionCount} questio
   throw new Error(lastError);
 }
 
-async function startServer() {
-  const app = express();
-  app.set('trust proxy', 1);
-  app.use(express.json({ limit: '1mb' }));
+export function createApp(): Express {
+  const apiApp = express();
+  apiApp.set('trust proxy', 1);
+  apiApp.use(express.json({ limit: '1mb' }));
 
-  app.get('/api/health', (_req: Request, res: Response) => {
+  apiApp.get('/api/health', (_req: Request, res: Response) => {
     res.json({
       ok: true,
       geminiConfigured: Boolean(resolveGeminiApiKey()),
@@ -338,7 +339,7 @@ async function startServer() {
     });
   });
 
-  app.post('/api/generate-questions', async (req: Request, res: Response) => {
+  apiApp.post('/api/generate-questions', async (req: Request, res: Response) => {
     const authCheck = await verifySupabaseBearerToken(req.headers.authorization);
     if (!authCheck.ok) {
       return res.status(authCheck.status).json({ error: authCheck.error });
@@ -395,13 +396,27 @@ async function startServer() {
     }
   });
 
+  apiApp.use('/api', (_req: Request, res: Response) => {
+    res.status(404).json({ error: 'API route not found.' });
+  });
+
+  return apiApp;
+}
+
+export const app: Express = createApp();
+export default app;
+
+export async function startServer() {
   const isProd =
     process.env.NODE_ENV === 'production' ||
     (process.env.VITE_DEV !== '1' &&
       fs.existsSync(path.resolve(process.cwd(), 'dist/index.html')));
 
   if (!isProd) {
-    const { createServer: createViteServer } = await import('vite');
+    const viteModule = 'vite';
+    const { createServer: createViteServer } = (await import(
+      /* @vite-ignore */ viteModule
+    )) as typeof import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
@@ -427,7 +442,20 @@ async function startServer() {
   });
 }
 
-startServer().catch((err) => {
-  console.error('Failed to start PREPORA server:', err);
-  process.exit(1);
-});
+function isExecutedDirectly(): boolean {
+  if (process.env.VERCEL || !process.argv[1]) {
+    return false;
+  }
+  try {
+    return fs.realpathSync(fileURLToPath(import.meta.url)) === fs.realpathSync(process.argv[1]);
+  } catch {
+    return path.resolve(fileURLToPath(import.meta.url)) === path.resolve(process.argv[1]);
+  }
+}
+
+if (isExecutedDirectly()) {
+  startServer().catch((err) => {
+    console.error('Failed to start PREPORA server:', err);
+    process.exit(1);
+  });
+}
